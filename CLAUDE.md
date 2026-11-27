@@ -73,7 +73,9 @@ hook that refuses shell reads and edits of workspace files.
 
 The deep operational material — MCP usage patterns, the shared-buffer
 footgun, the event-loop/shell-guard rules, minibuffer-prompt hazards,
-webshot/webshot-clip, magit-as-plumbing, bulk-edit verification —
+webshot/webshot-clip and weblook (a page checked as a visitor's browser
+shows it, also served over HTTP by weblook-server), magit-as-plumbing,
+bulk-edit verification —
 lives in the upstream repo's `CLAUDE.md` and in
 `dot-files/emacs.d/sideloaded/lisply-backend/CLAUDE.md` (present in
 this repo).  All of it applies here as-is; where it names the

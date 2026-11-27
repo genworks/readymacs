@@ -43,6 +43,15 @@ if [ "$BATCH_MODE" = "false" ]; then
     echo "SWANK_PORT: $SWANK_PORT"
 fi
 
+# === The page-looking service: weblook-server and nothing else ===
+# READYMAX_ROLE=glass runs this image as a page-looking service only (a
+# deployment's shared one): no Emacs, no REPL, the browser tools and
+# their HTTP front (WEBLOOK_PORT, WEBLOOK_ORIGINS ...: see weblook-server).
+if [ "$BATCH_MODE" = "false" ] && [ "${READYMAX_ROLE:-}" = "glass" ]; then
+    echo "Page-looking service: weblook-server only"
+    exec node /usr/local/bin/weblook-server
+fi
+
 # Start Emacs daemon in background
 echo "Starting Emacs daemon..."
 SHELL=/bin/bash TERM=${TERM} COLORTERM=${COLORTERM} emacs --daemon --load /home/emacs-user/.emacs.d/init.el > /tmp/emacs-daemon.log 2>&1 &
@@ -87,6 +96,15 @@ if [ -n "${WEBTERM:-}" ] && [ "${WEBTERM}" != "none" ]; then
     $WEBTERM_CMD /bin/bash -c "emacsclient -t" &
 else
     echo "No web terminal requested — only interactive REPL on stdio"
+fi
+
+# === Optionally look at pages for another service's program ===
+# WEBLOOK_PORT (with WEBLOOK_ORIGINS) starts weblook-server beside the
+# daemon: a console whose own agent and whose neighbours both want pages
+# looked at (a session's own deployment).
+if [ "$BATCH_MODE" = "false" ] && [ -n "${WEBLOOK_PORT:-}" ]; then
+    echo "Starting weblook-server on ${WEBLOOK_PORT}"
+    node /usr/local/bin/weblook-server > /tmp/weblook-server.log 2>&1 &
 fi
 
 # === Always run Emacs REPL in foreground on stdio (your invariant) ===
