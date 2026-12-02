@@ -95,3 +95,6 @@ Two rules worth restating because agents trip on them:
   httpd runs on the event loop that is blocked waiting for curl.
   Probe the console's endpoints with `lisply-shell-async`, from
   another service, or from the host.
+- Never raise a buffer in a frame with the `skewed-stream` parameter:
+  that frame is being broadcast live (`etc/skewed-stream.el`).  To show
+  the user a buffer, pick an attached client frame without it.
