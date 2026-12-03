@@ -34,6 +34,8 @@
 #   DOCKERHUB_USER  -- Docker Hub account with push rights to the image namespace
 #   DOCKERHUB_TOKEN -- read/write access token (masked)
 #   IMAGE_REPO      -- optional; the image coordinates, default genworks/readymacs
+#   (publish-genworks-registry needs none: it pushes to this project's
+#   own container registry with the job's CI_REGISTRY_* credentials)
 #   CORPUS_NETRC    -- type File: a netrc granting READ access to any
 #                      PRIVATE repository the baked lisply_search index
 #                      clones.  Since the evening of 2026-09-14 the
@@ -122,3 +124,36 @@ stitch-manifests:
     - arm64
   script:
     - docker/build --manifest-only
+
+# A copy of the canonical tags in this project's own container registry
+# ($CI_REGISTRY_IMAGE: registry.gitlab.genworks.com/genworks/readymacs),
+# where a Basalt deployment pulls by default, since Docker Hub refuses
+# anonymous pulls past a per-address limit that a shared cloud address
+# soon reaches.  Registry to registry, every architecture a tag carries
+# (buildx imagetools create; nothing is pulled into a daemon), after the
+# stitch so the copies are the multi-arch indexes.  Pushed with the
+# job's own CI_REGISTRY_USER / CI_REGISTRY_PASSWORD, so it needs no
+# further credentials; anonymous pulls need this project's container
+# registry visible to everyone (Settings > General > Visibility).
+# Allowed to fail: Docker Hub stays the published source of record.
+publish-genworks-registry:
+  stage: manifest
+  needs: ["stitch-manifests"]
+  tags:
+    - arm64
+  allow_failure: true
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+    - |
+      branch="$(printf '%s' "$CI_COMMIT_REF_NAME" | tr '/' '-')"
+      src_repo="docker.io/${IMAGE_REPO:-genworks/readymacs}"
+      tags="${branch}-lite ${branch}-default ${branch}-aituis ${branch}-gui ${branch}-gui-aituis ${branch}-tui ${branch}-full ${branch}"
+      [ "$branch" = "devo" ] && tags="$tags latest"
+      for tag in $tags; do
+        if docker buildx imagetools inspect "${src_repo}:${tag}" >/dev/null 2>&1; then
+          echo "${CI_REGISTRY_IMAGE}:${tag} <- ${src_repo}:${tag}"
+          docker buildx imagetools create -t "${CI_REGISTRY_IMAGE}:${tag}" "${src_repo}:${tag}"
+        else
+          echo "${src_repo}:${tag} is not published; not copied"
+        fi
+      done
