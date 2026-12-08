@@ -39,8 +39,9 @@ which is right.
 
 ## Translation state (first light, 2026-09-01)
 
-Translated to the Genworks register so far: `README.md`, this file,
-`LICENSE` attribution, the dashboard footer attribution.
+Translated to the Genworks register so far: `README.md` (which carries
+the copyright attribution; `LICENSE` is the license text alone), this
+file, the dashboard footer attribution.
 
 Still tracking upstream untranslated, on the catch-up list:
 
