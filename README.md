@@ -272,7 +272,7 @@ gear, every piece of it real and reachable:
 - **Background processes**: the editing console runs its housekeeping as
   ordinary Emacs subprocesses (the dashboard refresher, file
   watchers, long-running builds), visible in the buffer list
-  (`C-x b`), never wedging the editor.
+  (`C-x C-b`), never wedging the editor.
 
 - **`node`**: included for your own JavaScript work under
   `/projects`; builds and checks run inside the container rather
