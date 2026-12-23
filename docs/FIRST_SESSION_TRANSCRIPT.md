@@ -178,5 +178,5 @@ list.
 - Everything ran inside the container sandbox that `./basalt up`
   started; the host machine was never touched.
 
-Try it yourself: any MCP client works. See the README Quick Start for
+Try it yourself: any MCP client works. See "Try it" in the README for
 the two-minute setup.
