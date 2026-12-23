@@ -202,8 +202,7 @@ already unbalanced.
 How a file gets there:
 
 1. **Edits that bypass Emacs** -- a shell `sed`, a string rewrite
-   written out with `write-region`.  (The Claude Code hook a Basalt
-   deployment installs refuses the shell forms.)
+   written out with `write-region`.
 2. **A bulk `insert` of an unbalanced string**, paredit on or not
    (section 3, *Big inserts*).
 3. **A change on disk** that an auto-reverted buffer picked up.
@@ -274,7 +273,7 @@ the Common Lisp side does not know when it loads the file.
 
 Every loop in a payload runs synchronously on the daemon's one thread.
 A loop that stops making progress wedges the daemon and every MCP call
-until the stack is restarted -- `ping_lisp` goes dark too, and a signal
+until Emacs is restarted -- `ping_lisp` goes dark too, and a signal
 does not always free it.
 
 Two field incidents:
@@ -360,12 +359,11 @@ to ask about a dangling clock: close open `CLOCK:` lines first and bind
 
 ## 9. SLIME and Swank
 
-The Gendl backends also run Swank (ports in the `*dashboard*` buffer's
-SWANK section), so you can reach them through SLIME from this Emacs as
-well as through their own `lisp_eval`.
+A Common Lisp backend may also run Swank, and where this Emacs has SLIME
+you can reach it that way as well as through its own `lisp_eval`.
 
 ```elisp
-(slime-connect "bridge" 4200)       ; host and port from the Dashboard
+(slime-connect "localhost" 4200)    ; the host and port Swank is on
 (slime-eval '(+ 1 2 3))             ; => 6
 ```
 
@@ -377,31 +375,31 @@ driving it.
 
 ## 10. Working on this backend itself
 
-The running daemon loads the copy of Readymacs baked into the image
-(`/home/emacs-user/skewed-emacs/`), not the git checkout in the
-workspace.  Edit the checkout (that is what persists and is committed),
-then load the edited file into the daemon to try it without a rebuild:
+The backend is a package with a repository of its own, `lisply-backend`.
+An Emacs distribution may carry a copy of it: change the repository, not
+the copy, and then bring the copy up to date with `tools/vendor`.
+`emacs-lisply-directory` says where the running copy was loaded from.
+
+To try an edited checkout in a running Emacs, load it there; try it in
+an Emacs nobody is using before one somebody is:
 
 ```elisp
-(let ((load-path (cons "/path/to/checkout/dot-files/emacs.d/sideloaded/lisply-backend/source/"
-                       load-path)))
-  (load "/path/to/checkout/.../source/endpoints.el" nil t))
+(let ((load-path (cons "/path/to/lisply-backend/" load-path)))
+  (load "/path/to/lisply-backend/lisply-backend.el" nil t))
 ```
 
-The image copy is replaced at the next rebuild.  Do not edit it as a
-way to make a change last.  New helpers go in `lisply-file-tools.el`,
-with an ERT test in `lisply-file-tools-test.el` and an entry in
-`lisply-help-groups`; run the tests in batch (`emacs --batch -L . -l
-lisply-file-tools.el -l lisply-file-tools-test.el -f
-ert-run-tests-batch-and-exit`, through `lisply-shell-async`).
+New helpers go in `lisply-file-tools.el`, with an ERT test in
+`test/lisply-file-tools-test.el` and an entry in `lisply-help-groups`.
+`tools/test` runs every test in a batch Emacs of its own; from
+`lisp_eval`, start it with `lisply-shell-async`.
 
 ## 11. The lisply_search tool
 
-`lisply_search` searches curated Gendl/GDL source and
-documentation, this console's own configuration, and the Genworks
-training material.  Search before writing `define-object` code,
-explaining a GDL concept, or debugging GDL: the corpus usually holds a
-canonical example.  (It was `skewed_search` until 2026-09-09.)
+`lisply_search` searches source and documentation that somebody has
+indexed for this Emacs.  The tool is listed only when there is an index,
+and what is in it differs from one Emacs to another: the response's
+`sources` lists it.  Search before writing code against a library that
+is indexed: the corpus usually holds a canonical example.
 
 ### How it matches and ranks
 
@@ -461,42 +459,23 @@ text.
 
 ### Sources
 
-The corpus has three tiers (the contract is lisply-mcp's `CORPUS.md`:
-file format, image label, merge):
+What is searched comes from two places, and the file format is
+lisply-mcp's `CORPUS.md`:
 
-1. **The baked index** -- `lisply-search-config.sexp` beside this file
-   lists `readymax` (this console's configuration and lisply backend)
-   and `gendl` as a fallback for standalone use.  `docker/build` builds
-   it into the image; no private repository is cloned for it.
-2. **Project corpora** -- each project builds its own with the
-   reference indexer (`lisply-index`, on the path in every Readymacs
-   image) and ships it in its image under the `lisply.corpus` label
-   (Gendl: `/opt/gendl/lisply-corpus/gendl.sexp`).  A Basalt
-   deployment copies them out of its images into the corpora directory.
-3. **Workspace corpora** -- built at raise from the mounted workspace
-   (the live demos, the training material, internal applications on
-   internal deployments) and written into the same directory.
+1. **This Emacs's own index**, the file `lisply-search-index-path`,
+   built from the sources `lisply-search-services-path` names.
+2. **Corpora**, every `*.sexp` in the directory named by
+   `LISPLY_SEARCH_CORPORA` (default `/lisply/corpora`).  A project can
+   build its own with the reference indexer in lisply-mcp.
 
-The console loads the baked index plus every `*.sexp` in
-`LISPLY_SEARCH_CORPORA` (default `/lisply/corpora`); a corpus there
-REPLACES a same-named baked source, so in a deployment the Gendl corpus
-is the Gendl actually running.  The response's `sources` lists what is
-loaded, and `corpora` names each file with its `generated_at`.
+A corpus REPLACES a same-named source in the index, so a corpus supplied
+by the library actually running outranks an older copy.  The response's
+`sources` lists what is loaded, and `corpora` names each file with its
+`generated_at`.
 
-**Distribution.**  The baked index ships in a public Docker Hub image,
-so each source carries `:distribution` `:public` (the default) or
-`:internal`, and an image build indexes the public sources only
-(`LISPLY_INDEX_DISTRIBUTION=all`, or `lisply-search-build-index` by
-hand, indexes everything present).  The training material is public (it
-is served at genworks.dev under the AGPL); internal applications are
-not, and reach a console only as workspace corpora on internal deployments.
-Minified files and vendored static trees are excluded
-(`:exclude-paths`), and every snippet is capped at the configured
-character budget.
-
-A source that cannot be fetched at build time is skipped with a
-`SOURCE MISSING` line; the build fails only if no index results (or
-with `--strict-index`).
+**Distribution.**  A source in the configuration may say `:distribution`
+`:internal`.  It is then left out of an index built for others (one that
+ships in an image, say), and indexed only when asked for everything.
 
 ### Queries
 
@@ -505,16 +484,14 @@ lisply_search(query="define-object hidden-objects", k=5)
 lisply_search(query="base-html-page computed-slots body", k=3)
 lisply_search(query="base-html-page computed-slots body", k=3, match_mode="any", any_max_candidates=800)
 lisply_search(query="hidden-objects pseudo-inputs", sources=["gendl"], k=5)
-lisply_search(query="define-object first example", sources=["genworks-learn"], k=3)
 lisply_search(query="fixed-url-prefix", k=5)
 lisply_search(query="with-format pdf cad-output", k=5)
 lisply_search(query="write a 3D model out as STEP or STL", k=5, search_mode="hybrid")
 ```
 
-`genworks-learn` (the training material) walks through the concepts in
-order and suits a newcomer; `gendl` is the engine's own source and
-documentation.  The more specific the query, the better the hits, and a
-hit's `path` says where it came from.
+These examples assume that the Gendl source is indexed.  The more
+specific the query, the better the hits, and a hit's `path` says where it
+came from.
 
 ### Parameters
 
@@ -541,7 +518,7 @@ hit's `path` says where it came from.
   "match_fallback": false,
   "terms": ["define", "object", "computed", "slots"],
   "phrases": ["define-object", "computed-slots"],
-  "sources": ["readymax", "gendl", "demos"],
+  "sources": ["gendl", "demos"],
   "corpora": [{"corpus": "baked", "generated_at": "2026-09-14T14:51:02Z"},
               {"corpus": "gendl", "generated_at": "2026-09-14T20:10:00Z"}],
   "total_candidates": 41,
@@ -558,9 +535,9 @@ hit's `path` says where it came from.
 
 ### Rebuilding the index
 
-The index is built during the image build, and a copy of the
-configuration is embedded in it.  To rebuild inside a running console
-against the mounted workspace (sources already present are used as they
-are; nothing is cloned): `(lisply-search-build-index-with-clone)`.  It
-logs `SOURCE MISSING` for any source it cannot find, and the runtime
-cache reloads on the next query once the file's mtime changes.
+`(lisply-search-build-index)` indexes the configured sources that are
+present; `(lisply-search-build-index-with-clone)` first clones any that
+are missing and name a `:repo-url`.  Either logs `SOURCE MISSING` or a
+warning for a source it cannot find, and the next query reads the new
+index.  A large corpus takes longer than one tool call allows: build it
+in a batch Emacs.

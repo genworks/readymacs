@@ -64,13 +64,29 @@ TEXT)`; `(lisply-help)` lists them all.  They are bounded, check Lisp
 balance, and edit through a buffer the user has open rather than
 underneath it -- a file changed underneath one of the daemon's buffers
 makes Emacs prompt, and a prompt stops every MCP call.  The short guide
-is `get_docs(id="primer")` (source:
-`dot-files/emacs.d/sideloaded/lisply-backend/PRIMER.md`); where older
-guidance disagrees with it, the primer is current.  The helpers live in
-`lisply-file-tools.el`, with ERT tests beside it; a new helper goes
-there, with a test, and into `lisply-help-groups`.  A Basalt
-deployment's `mcp/install-claude-code-config` installs a Claude Code
-hook that refuses shell reads and edits of workspace files.
+is `get_docs(id="primer")`; where older guidance disagrees with it, the
+primer is current.  A Basalt deployment's `mcp/install-claude-code-config`
+installs a Claude Code hook that refuses shell reads and edits of
+workspace files.
+
+The helpers and the guides come from the **lisply-backend** package, a
+repository of its own (`/projects/gw/lisply-backend`,
+github.com/genworks/lisply-backend).
+`dot-files/emacs.d/sideloaded/lisply-backend/` is an exact copy: never
+edit it here.  Edit the package's repository (a new helper goes into its
+`lisply-file-tools.el`, with a test, and into `lisply-help-groups`),
+commit there, then bring the copy up to date in this repository and in
+Readymax:
+
+```bash
+/projects/gw/lisply-backend/tools/vendor /projects/gw/readymacs/dot-files/emacs.d/sideloaded/lisply-backend
+/projects/gw/lisply-backend/tools/vendor /projects/gs/readymax/dot-files/emacs.d/sideloaded/lisply-backend
+```
+
+What is particular to Readymacs stays out of the package:
+`dot-files/emacs.d/etc/lisply-config.el` holds the settings, and
+`etc/lisply/` the pages added to the end of the package's guides and the
+search configuration (tests in `etc/lisply-config-test.el`).
 
 The deep operational material — MCP usage patterns, the shared-buffer
 footgun, the event-loop/shell-guard rules, minibuffer-prompt hazards,
